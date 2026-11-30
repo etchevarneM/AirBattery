@@ -33,12 +33,12 @@
 - Tested on a single Mac (Apple Silicon, macOS 27). Reports from other setups are welcome.
 
 ## Screenshots
-*From the original project; the rings look different in this version.*
+*This version's widgets, rendered from the app's own views with sample data.*
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./img/preview_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="./img/preview.png">
-  <img alt="QuickRecorder Screenshots" src="./img/preview.png" width="840"/>
+  <img alt="AirBattery Plus widgets" src="./img/preview.png" width="840"/>
 </picture>
 </p>
 
