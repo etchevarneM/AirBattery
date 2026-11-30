@@ -60,7 +60,7 @@ struct GeneralView: View {
             SGroupBox(label: "Startup") {
                 SToggle("Launch at Login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { newValue in
-                        SMLoginItemSetEnabled("com.lihaoyun6.AirBatteryHelper" as CFString, newValue)
+                        SMLoginItemSetEnabled("net.etchevarne.AirBatteryPlus.Helper" as CFString, newValue)
                     }
                 Divider().opacity(0.5)
                 SPicker("Show AirBattery", selection: $showOn) {
@@ -94,7 +94,7 @@ struct GeneralView: View {
             }
             SGroupBox {
                 SButton("Command Line Tool", buttonTitle: cltInstalled ? "Uninstall" : "Install",
-                        tips: "After installation, you can run \"airbattery\" in yor terminal to list all devices.") {
+                        tips: "After installation, you can run \"airbattery-plus\" in yor terminal to list all devices.") {
                     if cltInstalled {
                         CommandLineTool.uninstall { updateCTL() }
                     } else {
@@ -102,11 +102,9 @@ struct GeneralView: View {
                     }
                 }.onAppear { cltInstalled = CommandLineTool.isInstalled() }
             }.padding(.top, -20)
-            SGroupBox(label: "Update") { UpdaterSettingsView(updater: updaterController.updater) }
             VStack(spacing: 8) {
-                CheckForUpdatesView(updater: updaterController.updater)
                 if let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                    Text("AirBattery v\(appVersion)")
+                    Text("AirBattery Plus v\(appVersion)")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .onTapGesture {
@@ -133,6 +131,8 @@ struct NearbilityView: View {
     @AppStorage("readBLEDevice") var readBLEDevice = false
     @AppStorage("readPencil") var readPencil = false
     @AppStorage("readIDevice") var readIDevice = true
+    @AppStorage("readIPad") var readIPad = true
+    @AppStorage("readLogitech") var readLogitech = false
     @AppStorage("readBTHID") var readBTHID = true
     @AppStorage("updateInterval") var updateInterval = 1
     @AppStorage("twsMerge") var twsMerge = 5
@@ -142,11 +142,15 @@ struct NearbilityView: View {
             SGroupBox(label: "Scanner") {
                 SToggle("Discover iOS devices via Network", isOn: $readIDevice, tips: "Scan your iPhone / iPad / Apple Watch / VisionPro and other iDevices in your local network.")
                 Divider().opacity(0.5)
+                SToggle("Include iPads", isOn: $readIPad, tips: "Show iPads discovered via USB or network. Apple Pencil requires this option.")
+                Divider().opacity(0.5)
                 SToggle("Discover iOS devices via Bluetooth", isOn: $ideviceOverBLE, tips: "Scan your iPhone and iPad (Cellular) via Bluetooth.")
                 Divider().opacity(0.5)
                 SToggle("Discover BT and BLE devices", isOn: $readBTDevice, tips: "Get the battery usage of some Bluetooth peripherals like mouse, keyboard, headphone or etc.\n\nIf some of your device is not shown, try enabling \"Discover more BT devices\" or \"Discover more BLE devices\"")
                 Divider().opacity(0.5)
                 SToggle("Discover more BT devices", isOn: $readBTHID, tips: "Get the battery usage of more third-party Bluetooth devices\n\nBattery data will be updated when devices are reconnected to the Mac or the Mac wakes up.")
+                Divider().opacity(0.5)
+                SToggle("Charging status of Logitech devices", isOn: $readLogitech, tips: "Ask Logitech Bluetooth devices directly whether they are charging.\n\nmacOS requires the Input Monitoring permission for this. AirBattery Plus only uses the Logitech battery channel and never reads your keystrokes.")
                 Divider().opacity(0.5)
                 SToggle("Discover more BLE devices", isOn: $readBLEDevice, tips: "Try to get the battery usage of any Bluetooth device that AirBattery can find\n\nWARNING: This is a BETA feature and may cause unexpected errors!")
                     .foregroundColor(.orange)
@@ -516,6 +520,7 @@ struct DebugView: View {
                                         Image(getDeviceIcon(ib))
                                             .resizable().scaledToFit()
                                             .frame(width: 16, height: 16)
+                                            .scaleEffect(getDeviceIconScale(ib))
                                     }).buttonStyle(.plain)
                                 }
                                 Divider().opacity(0.5)

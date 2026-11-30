@@ -25,7 +25,7 @@ struct batteryWidgetEntryView3 : View {
             @unknown default:
                 EmptyView()
             }
-        }.widgetURL(URL(string: "airbattery://reloadwingets"))
+        }.widgetURL(URL(string: "airbatteryplus://reloadwingets"))
     }
 }
 
@@ -63,48 +63,17 @@ struct SmallWidgetView2: View {
                         ForEach(entry.data[0..<2], id: \.self) { item in
                             ZStack{
                                 Group {
-                                    Circle()
-                                        .stroke(lineWidth: lineWidth)
-                                        .opacity(0.15)
-                                    Circle()
-                                        .trim(from: 0.0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 0.5)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .rotationEffect(Angle(degrees: 270.0))
-                                    Circle()
-                                        .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.0005)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                        .rotationEffect(Angle(degrees: 270.0))
-                                        .clipShape( Circle().stroke(lineWidth: lineWidth) )
-                                    Circle()
-                                        .trim(from: item.batteryLevel > 50 ? 0.25 : 0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 1.0)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .rotationEffect(Angle(degrees: 270.0))
+                                    BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, charging: item.isCharging != 0 || item.acPowered)
                                     
                                     Image(getDeviceIcon(item))
                                         .resizable()
                                         .aspectRatio(contentMode: .fit)
                                         .frame(width: 26, height: 26, alignment: .center)
+                                        .scaleEffect(getDeviceIconScale(item))
                                     
-                                    if item.isCharging != 0 {
-                                        Image("batt_bolt_mask")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 12, alignment: .center)
-                                            .blendMode(.destinationOut)
-                                            .offset(y:-29.5)
-                                        Image("batt_bolt")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 10, alignment: .center)
-                                            .foregroundColor(item.batteryLevel == 100 ? .myGreen : .primary)
-                                            .offset(y:-29.5)
-                                    }
                                 }.frame(width: 58, height: 58, alignment: .center)
                             }.compositingGroup()
+                            .opacity(item.deviceType == "blank" ? 0 : 1) // hide empty slots
                         }
                     }
                     
@@ -112,48 +81,17 @@ struct SmallWidgetView2: View {
                         ForEach(entry.data[2..<4], id: \.self) { item in
                             ZStack{
                                 Group {
-                                    Circle()
-                                        .stroke(lineWidth: lineWidth)
-                                        .opacity(0.15)
-                                    Circle()
-                                        .trim(from: 0.0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 0.5)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .rotationEffect(Angle(degrees: 270.0))
-                                    Circle()
-                                        .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.0005)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                        .rotationEffect(Angle(degrees: 270.0))
-                                        .clipShape( Circle().stroke(lineWidth: lineWidth) )
-                                    Circle()
-                                        .trim(from: item.batteryLevel > 50 ? 0.25 : 0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 1.0)))
-                                        .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                        .foregroundColor(Color(getPowerColor(item)))
-                                        .rotationEffect(Angle(degrees: 270.0))
+                                    BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, charging: item.isCharging != 0 || item.acPowered)
                                     
                                     Image(getDeviceIcon(item))
                                         .resizable()
                                         .aspectRatio(contentMode: .fit)
                                         .frame(width: 26, height: 26, alignment: .center)
+                                        .scaleEffect(getDeviceIconScale(item))
                                     
-                                    if item.isCharging != 0 {
-                                        Image("batt_bolt_mask")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 12, alignment: .center)
-                                            .blendMode(.destinationOut)
-                                            .offset(y:-29.5)
-                                        Image("batt_bolt")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 10, alignment: .center)
-                                            .foregroundColor(item.batteryLevel == 100 ? .myGreen : .primary)
-                                            .offset(y:-29.5)
-                                    }
                                 }.frame(width: 58, height: 58, alignment: .center)
                             }.compositingGroup()
+                            .opacity(item.deviceType == "blank" ? 0 : 1) // hide empty slots
                         }
                     }
                 }
@@ -197,48 +135,17 @@ struct doubleBatteryWidgetEntryView2: View {
                             VStack(spacing: 17){
                                 ZStack{
                                     Group {
-                                        Circle()
-                                            .stroke(lineWidth: lineWidth)
-                                            .opacity(0.15)
-                                        Circle()
-                                            .trim(from: 0.0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 0.5)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .rotationEffect(Angle(degrees: 270.0))
-                                        Circle()
-                                            .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.0005)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                            .rotationEffect(Angle(degrees: 270.0))
-                                            .clipShape( Circle().stroke(lineWidth: lineWidth) )
-                                        Circle()
-                                            .trim(from: item.batteryLevel > 50 ? 0.25 : 0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 1.0)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .rotationEffect(Angle(degrees: 270.0))
+                                        BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, charging: item.isCharging != 0 || item.acPowered)
                                         
                                         Image(getDeviceIcon(item))
                                             .resizable()
                                             .aspectRatio(contentMode: .fit)
                                             .frame(width: 26, height: 26, alignment: .center)
+                                            .scaleEffect(getDeviceIconScale(item))
                                         
-                                        if item.isCharging != 0 {
-                                            Image("batt_bolt_mask")
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 12, alignment: .center)
-                                                .blendMode(.destinationOut)
-                                                .offset(y:-29.5)
-                                            Image("batt_bolt")
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 10, alignment: .center)
-                                                .foregroundColor(item.batteryLevel == 100 ? .myGreen : .primary)
-                                                .offset(y:-29.5)
-                                        }
                                     }.frame(width: 58, height: 58, alignment: .center)
                                 }.compositingGroup()
+                                .opacity(item.deviceType == "blank" ? 0 : 1) // hide empty slots
                             }
                         }
                     }
@@ -247,48 +154,17 @@ struct doubleBatteryWidgetEntryView2: View {
                             VStack(spacing: 17){
                                 ZStack{
                                     Group {
-                                        Circle()
-                                            .stroke(lineWidth: lineWidth)
-                                            .opacity(0.15)
-                                        Circle()
-                                            .trim(from: 0.0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 0.5)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .rotationEffect(Angle(degrees: 270.0))
-                                        Circle()
-                                            .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0, 1.0))-0.0005)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                            .rotationEffect(Angle(degrees: 270.0))
-                                            .clipShape( Circle().stroke(lineWidth: lineWidth) )
-                                        Circle()
-                                            .trim(from: item.batteryLevel > 50 ? 0.25 : 0, to: CGFloat(min(Double(item.batteryLevel)/100.0, 1.0)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .rotationEffect(Angle(degrees: 270.0))
+                                        BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, charging: item.isCharging != 0 || item.acPowered)
                                         
                                         Image(getDeviceIcon(item))
                                             .resizable()
                                             .aspectRatio(contentMode: .fit)
                                             .frame(width: 26, height: 26, alignment: .center)
+                                            .scaleEffect(getDeviceIconScale(item))
                                         
-                                        if item.isCharging != 0 {
-                                            Image("batt_bolt_mask")
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 12, alignment: .center)
-                                                .blendMode(.destinationOut)
-                                                .offset(y:-29.5)
-                                            Image("batt_bolt")
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 10, alignment: .center)
-                                                .foregroundColor(item.batteryLevel == 100 ? .myGreen : .primary)
-                                                .offset(y:-29.5)
-                                        }
                                     }.frame(width: 58, height: 58, alignment: .center)
                                 }.compositingGroup()
+                                .opacity(item.deviceType == "blank" ? 0 : 1) // hide empty slots
                             }
                         }
                     }

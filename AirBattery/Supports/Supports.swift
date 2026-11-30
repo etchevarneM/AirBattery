@@ -5,6 +5,7 @@
 //  Created by apple on 2024/2/9.
 //
 import SwiftUI
+import WidgetKit
 import CryptoKit
 import SystemConfiguration
 import UserNotifications
@@ -222,13 +223,14 @@ public func process(path: String, arguments: [String], timeout: Int = 0) -> Stri
     if timeout != 0 {
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(timeout)) {
             if task.isRunning {
+                // Signal the whole process group so children spawned by scripts
+                // (e.g. idevicesyslog under logReader.sh) don't outlive the timeout
+                let pid = task.processIdentifier
+                killpg(pid, SIGTERM)
                 task.terminate()
                 // Escalate if still running shortly after terminate
                 DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(400)) {
-                    if task.isRunning {
-                        let pid = task.processIdentifier
-                        _ = process(path: "/bin/kill", arguments: ["-9", String(pid)], timeout: 1)
-                    }
+                    killpg(pid, SIGKILL)
                 }
             }
         }
@@ -360,6 +362,13 @@ func getPowerColor(_ device: Device) -> String {
         colorName = "my_yellow"
     }
     return colorName
+}
+
+// Color of the charged arc in rings: at critical levels getPowerColor is red, which
+// would be indistinguishable from the red uncharged arc, so use yellow there
+func getRingColor(_ device: Device) -> String {
+    let name = getPowerColor(device)
+    return name == "my_red" ? "my_yellow" : name
 }
 
 func getDarkMode() -> Bool {
@@ -573,7 +582,137 @@ func getHeadphoneModel(_ model: String) -> String {
     }
 }
 
+// Background track of the battery rings (the uncharged part)
+let ringTrackColor = Color(red: 0xF3 / 255.0, green: 0, blue: 0)
+
+// Battery ring: charged arc in the power color and uncharged arc in ringTrackColor,
+// separated by a small gap. `span` is the fraction of the circle the ring covers
+// (1 = full circle, <1 = open arc) and `rotation` sets where it starts, matching
+// each widget's original geometry.
+struct BatteryRing: View {
+    let level: Int
+    let color: Color
+    let lineWidth: CGFloat
+    var span: CGFloat = 1.0
+    var rotation: Double = 270
+    // Draw the uncharged arc first (from the start point), followed by the charged arc
+    var unchargedFirst = false
+    // Show a charging badge at the top of the ring
+    var charging = false
+    
+    private var fraction: CGFloat { CGFloat(min(max(level, 0), 100)) / 100.0 }
+    // Boundary between the first and second arc, in trim coordinates
+    private var boundary: CGFloat { (unchargedFirst ? 1 - fraction : fraction) * span }
+    private var firstColor: Color { unchargedFirst ? ringTrackColor : color }
+    private var secondColor: Color { unchargedFirst ? color : ringTrackColor }
+    
+    // Color of the arc under the badge (12 o'clock), so the badge matches the ring
+    private var badgeColor: Color {
+        if level >= 100 { return color }
+        if level <= 0 { return ringTrackColor }
+        // Trim starts at 3 o'clock and runs clockwise; the ring is rotated by `rotation`
+        let top = CGFloat((270 - rotation).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 360
+        if top > span { return color }
+        return top < boundary ? firstColor : secondColor
+    }
+    
+    var body: some View {
+        if #available(macOS 14.0, *) {
+            AccentAwareBatteryRing(ring: self)
+        } else {
+            content(accented: false)
+        }
+    }
+    
+    // `accented` is the dimmed/tinted widget mode, where macOS renders everything in one color
+    func content(accented: Bool) -> some View {
+        // In accented mode the red would turn as white as the charged arc; keep it distinguishable
+        let track = accented ? Color.white.opacity(0.4) : ringTrackColor
+        return GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            let circumference = CGFloat.pi * max(size - lineWidth, 1)
+            // Round caps eat lineWidth of the gap, so this leaves ~0.8 lineWidth of visible space
+            let gap = min(lineWidth * 1.8 / circumference, 0.1)
+            let full = span >= 1
+            // A full circle also needs a gap where the two arcs meet at the start
+            let start: CGFloat = full ? gap / 2 : 0
+            let stop: CGFloat = full ? 1 - gap / 2 : span
+            let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+            let badge = lineWidth * 2.6
+            let unchargedTooShort = unchargedFirst ? boundary - gap / 2 <= start : stop <= boundary + gap / 2
+            ZStack {
+                ZStack {
+                    if level >= 100 {
+                        Circle().trim(from: 0, to: span).stroke(color, style: style)
+                    } else if level <= 0 {
+                        Circle().trim(from: 0, to: span).stroke(track, style: style)
+                    } else {
+                        // When the uncharged arc is too short to draw, keep a dot (a zero-length
+                        // round-capped stroke) at its end of the ring so "not full" stays visible.
+                        // The charging badge replaces this remnant, so hide it while charging.
+                        let remnant = unchargedTooShort && !charging
+                        let firstEnd = remnant && !unchargedFirst ? min(boundary - gap / 2, stop - gap) : boundary - gap / 2
+                        let secondStart = remnant && unchargedFirst ? max(boundary + gap / 2, start + gap) : boundary + gap / 2
+                        if firstEnd > start { Circle().trim(from: start, to: firstEnd).stroke(unchargedFirst ? track : color, style: style) }
+                        if stop > secondStart { Circle().trim(from: secondStart, to: stop).stroke(unchargedFirst ? color : track, style: style) }
+                        if remnant {
+                            let dot = unchargedFirst ? start : stop
+                            Circle().trim(from: dot, to: dot + 0.0001).stroke(track, style: style)
+                        }
+                    }
+                }
+                .rotationEffect(.degrees(rotation))
+                if charging {
+                    // Cut a gap in the ring around the badge
+                    Circle()
+                        .frame(width: badge + lineWidth, height: badge + lineWidth)
+                        .offset(y: -size / 2)
+                        .blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+            .overlay {
+                if charging {
+                    ZStack {
+                        // With the uncharged remnant hidden, the ring looks full: match the charged color.
+                        // In accented mode everything is one color, so the badge is solid and the bolt is a hole.
+                        Circle().fill(accented ? Color.white : (level > 0 && level < 100 && unchargedTooShort ? color : badgeColor))
+                        Image(systemName: "bolt.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundColor(.white)
+                            .frame(width: badge * 0.65, height: badge * 0.65)
+                            .blendMode(accented ? .destinationOut : .normal)
+                    }
+                    .compositingGroup()
+                    .frame(width: badge, height: badge)
+                    .offset(y: -size / 2)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+@available(macOS 14.0, *)
+private struct AccentAwareBatteryRing: View {
+    let ring: BatteryRing
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    
+    var body: some View {
+        ring.content(accented: renderingMode != .fullColor)
+    }
+}
+
+// Extra visual scale for icons whose artwork looks small next to the others
+func getDeviceIconScale(_ d: Device) -> CGFloat {
+    return getDeviceIcon(d) == "dial.low.fill" ? 1.3 : 1.0
+}
+
 func getDeviceIcon(_ d: Device) -> String {
+    // Dial pads report themselves as mice; give them a distinct icon
+    if d.deviceName.localizedCaseInsensitiveContains("dialpad") { return "dial.low.fill" }
+    if d.deviceName.localizedCaseInsensitiveContains("Beoplay H9") { return "headphones.over.ear" }
     switch d.deviceType {
     case "blank":
         return "blank"

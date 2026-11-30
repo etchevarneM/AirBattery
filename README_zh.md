@@ -5,6 +5,8 @@
 <h3 align="center">在 Mac 上获取你所有设备的电量信息并显示在Dock栏、状态栏上或小组件上!<br><a href="./README.md">[English Version]</a><br><a href="https://lihaoyun6.github.io/airbattery/">[软件主页]</a></h3> 
 </p>
 
+> **AirBattery Plus** is an unofficial, modified version of [lihaoyun6/AirBattery](https://github.com/lihaoyun6/AirBattery) (AGPL-3.0). The text below is from the original project; see [README.md](./README.md) for what differs and how to build it.
+
 ## 运行截图
 <p align="center">
 <picture>

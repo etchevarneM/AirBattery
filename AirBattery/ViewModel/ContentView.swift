@@ -95,28 +95,7 @@ struct MultiBatteryView: View {
                         ForEach(batteryList[0..<2], id: \.self) { item in
                             ZStack {
                                 Group {
-                                    Group {
-                                        Circle()
-                                            .trim(from: 0.0, to: 0.75)
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth*1.2, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(darkMode ? .white : .black)
-                                            .opacity(darkMode ? 0.2 : 0.13)
-                                        Circle()
-                                            .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0*0.75, 0.75))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0*0.75, 0.75))-0.0005)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                            .clipShape(
-                                                Circle()
-                                                    .trim(from: 0.0, to: 0.75)
-                                                    .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            )
-                                            .opacity(item.batteryLevel == 100 ? 0 : 1)
-                                        Circle()
-                                            .trim(from: 0.0, to: Double(item.batteryLevel)/100.0*0.75)
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                    }.rotationEffect(Angle(degrees: 135))
+                                    BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, span: 0.75, rotation: 135)
                                     
                                     if item.deviceType.contains("mac") && showThisMac == "percent"{
                                         Text(String(item.batteryLevel))
@@ -135,6 +114,7 @@ struct MultiBatteryView: View {
                                             .foregroundColor(item.isCharging != 0 ? Color("dark_"+getPowerColor(item)) : .blackWhite)
                                             .offset(y:-1)
                                             .frame(width: 44, height: 43, alignment: .center)
+                                            .scaleEffect(getDeviceIconScale(item))
                                             .scaleEffect(0.5)
                                     }
                                 }.frame(width: 38, height: 38, alignment: .center)
@@ -150,28 +130,7 @@ struct MultiBatteryView: View {
                         ForEach(batteryList[2..<4], id: \.self) { item in
                             ZStack {
                                 Group {
-                                    Group {
-                                        Circle()
-                                            .trim(from: 0.0, to: 0.75)
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth*1.2, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(darkMode ? .white : .black)
-                                            .opacity(darkMode ? 0.2 : 0.13)
-                                        Circle()
-                                            .trim(from: CGFloat(abs((min(Double(item.batteryLevel)/100.0*0.75, 0.75))-0.001)), to: CGFloat(abs((min(Double(item.batteryLevel)/100.0*0.75, 0.75))-0.0005)))
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                            .shadow(color: .black, radius: lineWidth*0.76, x: 0, y: 0)
-                                            .clipShape(
-                                                Circle()
-                                                    .trim(from: 0.0, to: 0.75)
-                                                    .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            )
-                                            .opacity(item.batteryLevel == 100 ? 0 : 1)
-                                        Circle()
-                                            .trim(from: 0.0, to: Double(item.batteryLevel)/100.0*0.75)
-                                            .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                                            .foregroundColor(Color(getPowerColor(item)))
-                                    }.rotationEffect(Angle(degrees: 135))
+                                    BatteryRing(level: item.batteryLevel, color: Color(getRingColor(item)), lineWidth: lineWidth, span: 0.75, rotation: 135)
                                     Image(getDeviceIcon(item))
                                         .resizable()
                                         .aspectRatio(contentMode: .fit)
@@ -179,6 +138,7 @@ struct MultiBatteryView: View {
                                         .foregroundColor(item.isCharging != 0 ? Color("dark_"+getPowerColor(item)) : .blackWhite)
                                         .offset(y:-1)
                                         .frame(width: 44, height: 43, alignment: .center)
+                                        .scaleEffect(getDeviceIconScale(item))
                                         .scaleEffect(0.5)
                                 }.frame(width: 38, height: 38, alignment: .center)
                                 Text(item.hasBattery ? "\(item.batteryLevel)" : "")
@@ -428,6 +388,7 @@ struct popover: View {
                                 .aspectRatio(contentMode: .fit)
                                 .foregroundColor(.blackWhite)
                                 .frame(width: 22, height: 22, alignment: .center)
+                                .scaleEffect(getDeviceIconScale(ib))
                             Text("\(ib.deviceName)")
                                 .font(.system(size: 12))
                                 .foregroundColor(.blackWhite)
@@ -464,6 +425,7 @@ struct popover: View {
                                         .aspectRatio(contentMode: .fit)
                                         .foregroundColor(.blackWhite)
                                         .frame(width: 22, height: 22, alignment: .center)
+                                        .scaleEffect(getDeviceIconScale(allDevices[index]))
                                     HStack(spacing: 1) {
                                         Text("\(((Date().timeIntervalSince1970 - allDevices[index].lastUpdate) / 60) > 10 ? "⚠︎ " : "")\(allDevices[index].deviceName)")
                                             .font(.system(size: 12))
@@ -741,6 +703,7 @@ struct popover: View {
                                             .resizable()
                                             .aspectRatio(contentMode: .fit)
                                             .frame(width: 20, height: 20, alignment: .center)
+                                            .scaleEffect(getDeviceIconScale(hiddenDevices[index]))
                                             .padding(.vertical, 4)
                                             .padding(.horizontal, 4)
                                             .background(overStack2 == index ? Color.blackWhite.opacity(0.15) : .clear).cornerRadius(2.5)
@@ -833,6 +796,7 @@ struct nearcastView: View {
                             .aspectRatio(contentMode: .fit)
                             .foregroundColor(.blackWhite)
                             .frame(width: 22, height: 22, alignment: .center)
+                            .scaleEffect(getDeviceIconScale(devices[index]))
                         HStack(spacing: 1) {
                             Text("\(((Date().timeIntervalSince1970 - devices[index].lastUpdate) / 60) > 10 ? "⚠︎ " : "")\(devices[index].deviceName)")
                                 .font(.system(size: 12))
@@ -988,8 +952,15 @@ func openSettingPanel() {
     dockWindow.orderOut(nil)
     NSApp.activate(ignoringOtherApps: true)
     if #available(macOS 14, *) {
-        NSApp.mainMenu?.items.first?.submenu?.item(at: 2)?.performAction()
-    }else if #available(macOS 13, *) {
+        // Find the Settings item by its ⌘, shortcut instead of a fixed index,
+        // since the app menu layout changes between macOS versions
+        let appMenu = NSApp.mainMenu?.items.first?.submenu
+        if let item = appMenu?.items.first(where: { $0.keyEquivalent == "," && $0.action != nil }) {
+            item.performAction()
+        } else {
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+    } else if #available(macOS 13, *) {
         NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     } else {
         NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)

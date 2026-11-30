@@ -95,6 +95,7 @@ class BLEBattery: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     
     var centralManager: CBCentralManager!
     var peripherals: [CBPeripheral?] = []
+    var lastConnectAttempt: [UUID: Double] = [:]
     var otherAppleDevices: [String] = []
     var bleDevicesLevel: [String:UInt8] = [:]
     var bleDevicesVendor: [String:String] = [:]
@@ -142,6 +143,18 @@ class BLEBattery: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         peripheral.delegate = self
         peripheral.discoverServices(nil)
+        // Reading battery/model takes well under a second; don't keep the link open
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
+            self.centralManager.cancelPeripheralConnection(peripheral)
+        }
+    }
+    
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        peripherals.removeAll(where: { $0?.identifier == peripheral.identifier })
+    }
+    
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        peripherals.removeAll(where: { $0?.identifier == peripheral.identifier })
     }
     
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
@@ -171,8 +184,21 @@ class BLEBattery: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             }
         }
         if get {
+            // Throttle GATT connections: one attempt per device at a time and at most
+            // one per minute. Constant reconnects compete with Bluetooth audio for radio time.
+            let id = peripheral.identifier
+            if peripheral.state != .disconnected || self.peripherals.contains(where: { $0?.identifier == id }) { return }
+            if let last = self.lastConnectAttempt[id], now - last < Double(60 * max(updateInterval, 1)) { return }
+            self.lastConnectAttempt[id] = now
             self.peripherals.append(peripheral)
             self.centralManager.connect(peripheral, options: nil)
+            // CoreBluetooth connects never time out on their own; give up after 10s
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) {
+                if peripheral.state != .connected {
+                    self.centralManager.cancelPeripheralConnection(peripheral)
+                    self.peripherals.removeAll(where: { $0?.identifier == id })
+                }
+            }
         }
     }
     

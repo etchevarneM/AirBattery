@@ -55,22 +55,24 @@ struct Device: Hashable, Codable {
 
 class AirBatteryModel {
     static var lock = false
+    private static let updateLock = NSLock()
     static var Devices: [Device] = []
     static let machineType = ud.string(forKey: "machineType") ?? "Mac"
-    static let key = "com.lihaoyun6.AirBattery.widget"
+    static let key = "net.etchevarne.AirBatteryPlus.widget"
     
     static func updateDevice(_ device: Device) {
         //let blockedItems = (ud.object(forKey: "blockedDevices") as? [String]) ?? [String]()
         //if blockedItems.contains(device.deviceName) { return }
-        if lock { return }
-        lock = true
+        // Several readers update devices from different threads; wait for the lock
+        // instead of dropping the update (the old Bool flag silently lost writes)
+        updateLock.lock()
+        defer { updateLock.unlock() }
         //self.Devices.removeAll(where: {blockedItems.contains($0.deviceName)})
         if let index = self.Devices.firstIndex(where: { $0.deviceName == device.deviceName }) {
             self.Devices[index] = device
         } else {
             self.Devices.append(device)
         }
-        lock = false
     }
     
     static func hideDevice(_ name: String) {
