@@ -36,9 +36,9 @@
 *This version's widgets, rendered from the app's own views with sample data.*
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./img/preview_dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./img/preview.png">
-  <img alt="AirBattery Plus widgets" src="./img/preview.png" width="840"/>
+  <source media="(prefers-color-scheme: dark)" srcset="./img/widgets_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./img/widgets_light.png">
+  <img alt="AirBattery Plus widgets" src="./img/widgets_light.png" width="840"/>
 </picture>
 </p>
 
