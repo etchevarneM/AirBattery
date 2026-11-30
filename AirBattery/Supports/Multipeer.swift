@@ -10,8 +10,8 @@ import Foundation
 import MultipeerKit
 
 class MultipeerService: ObservableObject {
-    @AppStorage("ncGroupID") var ncGroupID = ""
-    @AppStorage("deviceName") var deviceName = "Mac"
+    @StoredSetting("ncGroupID") var ncGroupID = ""
+    @StoredSetting("deviceName") var deviceName = "Mac"
     let transceiver: MultipeerTransceiver
 
     init(serviceType: String) {

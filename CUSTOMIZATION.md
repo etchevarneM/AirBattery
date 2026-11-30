@@ -25,7 +25,7 @@ The changes live in the **`plus`** branch. `main` is left identical to the origi
   ```
 
 ### Build
-From the repository folder. Ad-hoc signing, the macOS 12 minimum and the identifier are already set in the project. Increase `CURRENT_PROJECT_VERSION` (latest: **178**) whenever the widgets change.
+From the repository folder. Ad-hoc signing, the macOS 12 minimum and the identifier are already set in the project. Increase `CURRENT_PROJECT_VERSION` (latest: **179**) whenever the widgets change.
 
 ```bash
 # Only if Xcode is not in the default location:
@@ -59,6 +59,7 @@ open "/Applications/AirBattery Plus.app"
 
 ### Stability
 - **Process leak:** when a timeout expires, the whole process group is terminated (`killpg` in `process()`, `Supports.swift`). Previously dozens of `idevicesyslog` processes were left behind.
+- **Crashes from memory corruption:** several threads used the device list, the cached `system_profiler` output and the list of accessory names at the same time. Each is now protected by a lock. Classes used from background threads read settings with `StoredSetting` instead of `@AppStorage`, and scans call IOBluetooth only on the main thread (`onMainThread`, never while holding a lock).
 - **Beoplay audio dropouts:** the app requested 20 to 100 BLE connections per minute and never closed them. `BLEBattery.swift` now makes one attempt per device at a time, at most once a minute; it disconnects after 5 seconds and gives up after 10 if there is no answer. Turning off `readBLEDevice` avoids these connections entirely.
 
 ### Visual style

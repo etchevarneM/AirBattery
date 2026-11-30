@@ -19,7 +19,13 @@ struct iBattery {
 }
 
 class InternalBattery {
-    static var status: iBattery = getPowerState()
+    // Updated on the main thread and read from background threads
+    private static let statusLock = NSLock()
+    private static var storedStatus: iBattery = getPowerState()
+    static var status: iBattery {
+        get { statusLock.lock(); defer { statusLock.unlock() }; return storedStatus }
+        set { statusLock.lock(); defer { statusLock.unlock() }; storedStatus = newValue }
+    }
     
     var name: String?
     var timeToFull: Int?

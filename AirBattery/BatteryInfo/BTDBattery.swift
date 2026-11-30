@@ -13,8 +13,20 @@ import IOKit.hid
 
 class BTDBattery {
     var scanTimer: Timer?
-    static var allDevices = [String]()
-    @AppStorage("readBTHID") var readBTHID = true
+    // Scans can overlap (the long one takes a while), so the list needs a lock
+    private static let namesLock = NSLock()
+    private static var allDevices = [String]()
+    private static var knownNames: [String] {
+        namesLock.lock()
+        defer { namesLock.unlock() }
+        return allDevices
+    }
+    private static func addName(_ name: String) {
+        namesLock.lock()
+        defer { namesLock.unlock() }
+        if !allDevices.contains(name) { allDevices.append(name) }
+    }
+    @StoredSetting("readBTHID") var readBTHID = true
     
     func startScan() {
         let interval = TimeInterval(59 * updateInterval)
@@ -29,7 +41,7 @@ class BTDBattery {
                 BTDBattery.getPowerSourceDevices()
                 if longScan { BTDBattery.getOtherDevice(last: "2h", timeout: 25) }
                 let connects = BTDBattery.getConnected()
-                let names = BTDBattery.allDevices.filter({ connects.contains($0) })
+                let names = BTDBattery.knownNames.filter({ connects.contains($0) })
                 for name in names {
                     if var device = AirBatteryModel.getByName(name) {
                         device.lastUpdate = Date().timeIntervalSince1970
@@ -41,13 +53,16 @@ class BTDBattery {
     }
     
     static func getConnected(mac: Bool = false) -> [String]{
-        guard var bluetoothDevices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
-        bluetoothDevices = bluetoothDevices.filter({ $0.isConnected() })
-        if mac {
-            let devices = bluetoothDevices.map({ ($0.addressString ?? "").uppercased().replacingOccurrences(of: "-", with: ":") })
-            return devices.filter({ $0 != "" })
+        // IOBluetooth is not thread-safe, so talk to it on the main thread only
+        return onMainThread {
+            guard var bluetoothDevices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
+            bluetoothDevices = bluetoothDevices.filter({ $0.isConnected() })
+            if mac {
+                let devices = bluetoothDevices.map({ ($0.addressString ?? "").uppercased().replacingOccurrences(of: "-", with: ":") })
+                return devices.filter({ $0 != "" })
+            }
+            return bluetoothDevices.map({ $0.name ?? "" }).filter({ $0 != "" })
         }
-        return bluetoothDevices.map({ $0.name ?? "" }).filter({ $0 != "" })
     }
     
     // macOS publishes third-party Bluetooth accessory batteries as power sources.
@@ -77,7 +92,7 @@ class BTDBattery {
                 charging = status.charging ? 1 : 0
                 external = status.external
             }
-            if !allDevices.contains(name) { allDevices.append(name) }
+            addName(name)
             AirBatteryModel.updateDevice(Device(deviceID: id, deviceType: type, deviceName: name, batteryLevel: min(100, max(0, level)), isCharging: charging, acPowered: external, parentName: parent, lastUpdate: Date().timeIntervalSince1970))
         }
     }
@@ -114,7 +129,7 @@ class BTDBattery {
             let status = (d["status"] as! String) == "+" ? 1 : 0
             if name == "" { name = "\(type) (\(mac))" }
             if connected.contains(mac) {
-                if let index = allDevices.firstIndex(of: name) { allDevices[index] = name } else { allDevices.append(name) }
+                addName(name)
                 AirBatteryModel.updateDevice(Device(deviceID: mac, deviceType: type, deviceName: name, batteryLevel: min(100, max(0, level)), isCharging: status, parentName: parent, lastUpdate: Date().timeIntervalSince1970, realUpdate: isoFormatter.date(from: time)?.timeIntervalSince1970 ?? 0.0))
             }/* else {
                 if let index = allDevices.firstIndex(of: name) { allDevices.remove(at: index) }
@@ -157,6 +172,10 @@ class LogitechHIDPP {
     
     func batteryStatus(name: String) -> Status? {
         lock.lock(); defer { lock.unlock() }
+        // Allocated first so it is freed last, after the manager and its devices are closed
+        let bufferSize = 64
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
+        defer { buffer.deallocate() }
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(manager, [kIOHIDVendorIDKey: 0x046D] as CFDictionary)
         // Filter by name here: the product key in the matching dictionary is not applied
@@ -167,16 +186,14 @@ class LogitechHIDPP {
               }) else { return nil }
         defer { IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone)) }
         
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
-        defer { buffer.deallocate() }
         guard let runLoop = CFRunLoopGetCurrent() else { return nil }
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, 64, { context, _, _, _, _, report, length in
+        IOHIDDeviceRegisterInputReportCallback(device, buffer, bufferSize, { context, _, _, _, _, report, length in
             let reader = Unmanaged<LogitechHIDPP>.fromOpaque(context!).takeUnretainedValue()
             reader.responses.append(Array(UnsafeBufferPointer(start: report, count: length)))
         }, Unmanaged.passUnretained(self).toOpaque())
         IOHIDDeviceScheduleWithRunLoop(device, runLoop, CFRunLoopMode.defaultMode.rawValue)
         defer {
-            IOHIDDeviceRegisterInputReportCallback(device, buffer, 64, nil, nil)
+            IOHIDDeviceRegisterInputReportCallback(device, buffer, bufferSize, nil, nil)
             IOHIDDeviceUnscheduleFromRunLoop(device, runLoop, CFRunLoopMode.defaultMode.rawValue)
         }
         

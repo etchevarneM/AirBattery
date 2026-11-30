@@ -11,10 +11,10 @@ class IDeviceBattery {
     static var shared: IDeviceBattery = IDeviceBattery()
     
     var scanTimer: Timer?
-    @AppStorage("readPencil") var readPencil = false
-    @AppStorage("readIDevice") var readIDevice = true
-    @AppStorage("readIPad") var readIPad = true
-    @AppStorage("updateInterval") var updateInterval = 1
+    @StoredSetting("readPencil") var readPencil = false
+    @StoredSetting("readIDevice") var readIDevice = true
+    @StoredSetting("readIPad") var readIPad = true
+    @StoredSetting("updateInterval") var updateInterval = 1
     
     func startScan() {
         // Rescan periodically: the only other periodic trigger lives in the Dock tile view,

@@ -10,7 +10,13 @@ import IOBluetooth
 
 class SPBluetoothDataModel {
     static var shared: SPBluetoothDataModel = SPBluetoothDataModel()
-    var data: String = "{}"
+    // Written and read from several threads: unsynchronized access to a String corrupts memory
+    private let dataLock = NSLock()
+    private var storedData: String = "{}"
+    var data: String {
+        get { dataLock.lock(); defer { dataLock.unlock() }; return storedData }
+        set { dataLock.lock(); defer { dataLock.unlock() }; storedData = newValue }
+    }
     
     func refeshData(completion: (String) -> Void, error: (() -> Void)? = nil) {
         if let result = process(path: "/usr/sbin/system_profiler", arguments: ["SPBluetoothDataType", "-json"]) {
@@ -26,10 +32,10 @@ class MagicBattery {
     static var shared: MagicBattery = MagicBattery()
     
     //var scanTimer: Timer?
-    @AppStorage("readBTDevice") var readBTDevice = true
+    @StoredSetting("readBTDevice") var readBTDevice = true
     //@AppStorage("readBTHID") var readBTHID = true
-    @AppStorage("updateInterval") var updateInterval = 1
-    @AppStorage("deviceName") var deviceName = "Mac"
+    @StoredSetting("updateInterval") var updateInterval = 1
+    @StoredSetting("deviceName") var deviceName = "Mac"
     
     func startScan() {
         //let interval = TimeInterval(59.0 * updateInterval)
@@ -329,23 +335,19 @@ class MagicBattery {
     }
     
     func getIOBTBattery() {
-        if let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] {
-            for device in devices {
-                let name = device.name
-                let address = device.addressString
-                let connected = device.isConnected()
-                //let usb = device.getValue(forKey: "isPluggedOverUSB") as! Bool ?? false
-                
-                if connected && !device.isAppleDevice {
-                    if let battery = device.getValue(forKey: "batteryPercentSingle") as? Int, let name = name, let address = address, battery != 0 {
-                        let type = getDeviceType(address.replacingOccurrences(of: "-", with: ":").uppercased(),"")
-                        AirBatteryModel.updateDevice(Device(deviceID: address, deviceType: type, deviceName: name, batteryLevel: battery, isCharging: 0, lastUpdate: Date().timeIntervalSince1970))
-                    }
-                    //let left = device.getValue(forKey: "batteryPercentLeft") as? Int
-                    //let right = device.getValue(forKey: "batteryPercentRight") as? Int
-                    //let _case = device.getValue(forKey: "batteryPercentCase") as? Int
-                }
+        // IOBluetooth is not thread-safe, so talk to it on the main thread only
+        let batteries: [(name: String, address: String, level: Int)] = onMainThread {
+            guard let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else { return [] }
+            return devices.compactMap { device in
+                guard device.isConnected() && !device.isAppleDevice,
+                      let battery = device.getValue(forKey: "batteryPercentSingle") as? Int, battery != 0,
+                      let name = device.name, let address = device.addressString else { return nil }
+                return (name, address, battery)
             }
+        }
+        for b in batteries {
+            let type = getDeviceType(b.address.replacingOccurrences(of: "-", with: ":").uppercased(),"")
+            AirBatteryModel.updateDevice(Device(deviceID: b.address, deviceType: type, deviceName: b.name, batteryLevel: b.level, isCharging: 0, lastUpdate: Date().timeIntervalSince1970))
         }
     }
 }

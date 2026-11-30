@@ -87,7 +87,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifi
         
         if response.actionIdentifier == "DELAY_30_MIN" {
             let deviceName = response.notification.request.content.userInfo["customInfo"] as? String ?? ""
-            lowPowerNoteDelay[deviceName] = Date().timeIntervalSince1970 + 1800
+            onMainThread { lowPowerNoteDelay[deviceName] = Date().timeIntervalSince1970 + 1800 }
         }
         completionHandler()
     }
@@ -329,7 +329,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifi
                         DispatchQueue.global(qos: .background).async {
                             usleep(2500000)
                             //if !appleMacPrefix.contains(prefix) {
-                            if !device.isAppleDevice {
+                            // IOBluetooth objects must only be used on the main thread
+                            if !onMainThread({ device.isAppleDevice }) {
                                 SPBluetoothDataModel.shared.refeshData { _ in
                                     LogReader.shared.run(.connect)
                                     MagicBattery.shared.getIOBTBattery()

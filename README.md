@@ -20,6 +20,7 @@
 **Fixed**
 - Builds with Xcode 27; the Settings window opens on macOS 27.
 - Leaked `idevicesyslog` processes, constant BLE reconnections (which caused Bluetooth audio glitches) and lost device updates.
+- Crashes caused by several threads changing the same data at once.
 - iPhone and Apple Watch are rescanned periodically, with timeouts.
 
 **Removed or changed**

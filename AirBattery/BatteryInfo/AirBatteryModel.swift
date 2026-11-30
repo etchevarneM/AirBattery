@@ -54,9 +54,14 @@ struct Device: Hashable, Codable {
 }
 
 class AirBatteryModel {
-    static var lock = false
+    // Several threads read and update the list: every access must hold the lock
     private static let updateLock = NSLock()
-    static var Devices: [Device] = []
+    private static var Devices: [Device] = []
+    private static func devices(updatedSince time: Double) -> [Device] {
+        updateLock.lock()
+        defer { updateLock.unlock() }
+        return Devices.filter { $0.lastUpdate > time }
+    }
     static let machineType = ud.string(forKey: "machineType") ?? "Mac"
     static let key = "net.etchevarne.AirBatteryPlus.widget"
     
@@ -76,6 +81,8 @@ class AirBatteryModel {
     }
     
     static func hideDevice(_ name: String) {
+        updateLock.lock()
+        defer { updateLock.unlock() }
         for index in Devices.indices {
             if Devices[index].deviceName == name {
                 Devices[index].isHidden = true
@@ -84,6 +91,8 @@ class AirBatteryModel {
     }
     
     static func unhideDevice(_ name: String) {
+        updateLock.lock()
+        defer { updateLock.unlock() }
         for index in Devices.indices {
             if Devices[index].deviceName == name {
                 Devices[index].isHidden = false
@@ -102,7 +111,8 @@ class AirBatteryModel {
         let disappearTime = (ud.object(forKey: "disappearTime") ?? 20) as! Int
         let blackList = (ud.object(forKey: "blackList") ?? []) as! [String]
         let now = Double(Date().timeIntervalSince1970)
-        var list = (reverse ? Array(Devices.reversed()) : Devices).filter { (now - $0.lastUpdate < Double(disappearTime * 60)) }
+        var list = devices(updatedSince: now - Double(disappearTime * 60))
+        if reverse { list.reverse() }
         if !noFilter { list = list.filter { !blackList.contains($0.deviceName) && !$0.isHidden } }
         var newList: [Device] = list.filter({ $0.parentName == thisMac })
         for d in list {

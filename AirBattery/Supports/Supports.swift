@@ -23,12 +23,35 @@ let macID = getMacModelIdentifier()
 let isoFormatter = ISO8601DateFormatter()
 var lowPowerNoteDelay = [String: Double]()
 
+// Like @AppStorage, but safe to use from background threads (UserDefaults is
+// thread-safe; AppStorage caches the value for SwiftUI views on the main thread)
+@propertyWrapper
+struct StoredSetting<Value> {
+    private let key: String
+    private let defaultValue: Value
+    
+    init(wrappedValue: Value, _ key: String) {
+        self.key = key
+        self.defaultValue = wrappedValue
+    }
+    
+    var wrappedValue: Value {
+        get { ud.object(forKey: key) as? Value ?? defaultValue }
+        nonmutating set { ud.set(newValue, forKey: key) }
+    }
+}
+
+// Runs the block on the main thread and returns its result. Never call it while holding a lock.
+func onMainThread<T>(_ block: () -> T) -> T {
+    return Thread.isMainThread ? block() : DispatchQueue.main.sync(execute: block)
+}
+
 // Serialized incremental log reader for Enhanced HID scans
 class LogReader {
     static let shared = LogReader()
 
-    @AppStorage("readBTHID") var readBTHID = true
-    @AppStorage("logReaderLastTS") var lastTS: String = ""   // e.g. "2025-07-01 12:34:56 +0000"
+    @StoredSetting("readBTHID") var readBTHID = true
+    @StoredSetting("logReaderLastTS") var lastTS: String = ""   // e.g. "2025-07-01 12:34:56 +0000"
 
     private var isRunning = false
     private var queued = false
