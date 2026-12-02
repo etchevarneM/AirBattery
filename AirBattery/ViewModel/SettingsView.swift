@@ -150,7 +150,7 @@ struct NearbilityView: View {
                 Divider().opacity(0.5)
                 SToggle("Discover more BT devices", isOn: $readBTHID, tips: "Get the battery usage of more third-party Bluetooth devices\n\nBattery data will be updated when devices are reconnected to the Mac or the Mac wakes up.")
                 Divider().opacity(0.5)
-                SToggle("Charging status of Logitech devices", isOn: $readLogitech, tips: "Ask Logitech Bluetooth devices directly whether they are charging.\n\nmacOS requires the Input Monitoring permission for this. AirBattery Plus only uses the Logitech battery channel and never reads your keystrokes.")
+                SToggle("Charging status of Logitech devices", isOn: $readLogitech, tips: "Ask Logitech devices directly whether they are charging, and read the battery of devices on a Logi Bolt receiver.\n\nmacOS requires the Input Monitoring permission for this. AirBattery Plus only uses the Logitech battery channel and never reads your keystrokes.")
                 Divider().opacity(0.5)
                 SToggle("Discover more BLE devices", isOn: $readBLEDevice, tips: "Try to get the battery usage of any Bluetooth device that AirBattery can find\n\nWARNING: This is a BETA feature and may cause unexpected errors!")
                     .foregroundColor(.orange)
