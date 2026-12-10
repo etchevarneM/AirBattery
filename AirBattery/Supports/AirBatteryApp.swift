@@ -117,7 +117,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotifi
                     ncDeviceCount += count
                 }
             }
-            let menuHeight = CGFloat((max(max(allDevices.count,1)+ncDeviceCount,1)+hiddenRow)*37+30+ncCount)
+            let deviceCount = max(allDevices.count, 1)
+            let totalDeviceCount = max(deviceCount + ncDeviceCount, 1)
+            let totalRows = totalDeviceCount + hiddenRow
+            let calculatedHeight = totalRows * 37 + 30 + ncCount
+            let menuHeight = CGFloat(calculatedHeight)
             let mouse = NSEvent.mouseLocation
             var menuX = mouse.x
             var menuY = mouse.y
